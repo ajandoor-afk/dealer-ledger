@@ -58,7 +58,7 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:10px
 .tx .bal{font-size:12.5px;margin-top:3px}
 .tx img{width:72px;height:72px;object-fit:cover;border-radius:10px;margin-top:6px;border:1px solid var(--line)}
 .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;margin-right:6px;vertical-align:1px}
-.t-p{background:#f3ead8;color:#7a5a17}.t-pay{background:#e6eef8;color:#2a4f7a}.t-r{background:var(--advBg);color:var(--adv)}.t-v{background:#eee;color:#666}
+.t-p{background:#f3ead8;color:#7a5a17}.t-s{background:#efe6f7;color:#5d3a85}.t-pay{background:#e6eef8;color:#2a4f7a}.t-r{background:var(--advBg);color:var(--adv)}.t-v{background:#eee;color:#666}
 .voided .ttl,.voided .val{text-decoration:line-through;color:#999}
 .empty{text-align:center;color:var(--mute);padding:30px 10px}
 .fab{position:fixed;right:18px;bottom:calc(20px + env(safe-area-inset-bottom));border-radius:999px;padding:16px 20px;box-shadow:0 6px 20px rgba(0,0,0,.2);z-index:20}
@@ -104,10 +104,11 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
  balance > 0 : dealer owes the client
  balance < 0 : client owes the dealer (dealer paid extra / advance)
  purchase  +amount   (agreed price of an item bought from the client)
+ sale      -amount   (agreed price of an item sold to the client)
  paid      -amount   (dealer paid the client)
  received  +amount   (client paid money back to the dealer)
  void      cancels one earlier entry (kept on record with reason)          */
-const sign={purchase:1,paid:-1,received:1};
+const sign={purchase:1,sale:-1,paid:-1,received:1};
 function voidedIds(list){return new Set(list.filter(e=>e.type==='void').map(e=>e.voidOf));}
 function clientEntries(cid){return S.entries.filter(e=>e.clientId===cid).sort((a,b)=>a.date.localeCompare(b.date)||a.no-b.no);}
 function balanceOf(cid){const l=clientEntries(cid),v=voidedIds(l);return l.reduce((s,e)=>s+(sign[e.type]&&!v.has(e.id)?sign[e.type]*e.amount:0),0);}
@@ -123,12 +124,15 @@ const fdate=s=>{const [y,m,d]=s.split('-');return `${d}/${m}/${y}`;};
 const fstamp=iso=>{const d=new Date(iso);return d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});};
 const num=v=>{const n=Number(String(v).replace(/[,₹\s]/g,''));return isFinite(n)?Math.round(n):NaN;};
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',2600);}
-function balText(b,name){if(b>0)return {cls:'owe',lbl:`You owe ${name}`,short:'You owe'};if(b<0)return {cls:'adv',lbl:`${name} owes you (advance)`,short:'Owes you'};return {cls:'set',lbl:'All settled',short:'Settled'};}
+function balText(b,name){if(b>0)return {cls:'owe',lbl:`You owe ${name}`,short:'You owe'};if(b<0)return {cls:'adv',lbl:`${name} owes you`,short:'Owes you'};return {cls:'set',lbl:'All settled',short:'Settled'};}
 function openSheet(html){$('#sheetBox').innerHTML=html;$('#sheet').classList.add('on');}
 function closeSheet(){$('#sheet').classList.remove('on');}
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet();});
 const initials=n=>n.trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase()||'?';
-const label={purchase:'Purchase',paid:'Paid to client',received:'Received from client',void:'Cancelled entry'};
+const label={purchase:'Bought from client',sale:'Sold to client',paid:'Paid to client',received:'Received from client',void:'Cancelled entry'};
+const bookOf=c=>c.book||'business';
+const curBook=()=>localStorage.getItem('ledger-book')||'business';
+const who=()=>curBook()==='personal'?'person':'client';
 
 /* ================= NAV ================= */
 let view={name:'home'};
@@ -143,20 +147,22 @@ function render(){const isHome=view.name==='home';$('#back').style.display=isHom
 function backupDue(){if(!S.entries.length)return false;if(!S.meta.lastBackup)return true;return (Date.now()-new Date(S.meta.lastBackup))/864e5>=7;}
 function home(){
  $('#title').textContent=S.meta.business||'Dealer Ledger';
- let owe=0,adv=0;const rows=S.clients.map(c=>{const b=balanceOf(c.id);if(b>0)owe+=b;else adv-=b;
+ const book=curBook();let owe=0,adv=0;const rows=S.clients.filter(c=>bookOf(c)===book).map(c=>{const b=balanceOf(c.id);if(b>0)owe+=b;else adv-=b;
    const last=clientEntries(c.id).reduce((m,e)=>e.createdAt>m?e.createdAt:m,c.createdAt);return {c,b,last};});
  rows.sort((a,b)=>b.last.localeCompare(a.last));
  const q=(view.q||'').toLowerCase();
  const list=rows.filter(r=>!q||r.c.name.toLowerCase().includes(q)||(r.c.phone||'').includes(q)||(r.c.place||'').toLowerCase().includes(q));
  $('#app').innerHTML=`
  ${backupDue()?`<div class="warn"><b>Backup reminder:</b> your data lives only on this phone. ${S.meta.lastBackup?'Last backup '+fstamp(S.meta.lastBackup)+'.':'No backup yet.'} <a href="#" id="bk">Back up now</a></div>`:''}
- <div class="sum"><div class="owe"><small>You owe clients</small><b>${inr(owe)}</b></div><div class="adv"><small>Clients owe you</small><b>${inr(adv)}</b></div></div>
- <input id="q" placeholder="Search client by name, phone or place" value="${esc(view.q||'')}" style="margin-bottom:12px">
+ <div class="seg" style="margin-bottom:12px"><button data-book="business" class="${book==='business'?'on':''}">Business</button><button data-book="personal" class="${book==='personal'?'on':''}">Personal</button></div>
+ <div class="sum"><div class="owe"><small>You owe ${book==='personal'?'people':'clients'}</small><b>${inr(owe)}</b></div><div class="adv"><small>${book==='personal'?'People':'Clients'} owe you</small><b>${inr(adv)}</b></div></div>
+ <input id="q" placeholder="Search ${who()} by name, phone or place" value="${esc(view.q||'')}" style="margin-bottom:12px">
  <div class="card" style="padding:4px 12px">${list.length?list.map(({c,b})=>{const t=balText(b,c.name);return `
   <div class="client" data-id="${c.id}"><div class="av">${esc(initials(c.name))}</div><div><div class="n">${esc(c.name)}</div><div class="s">${esc([c.place,c.phone].filter(Boolean).join(' · '))||'&nbsp;'}</div></div>
   <div class="amt" style="color:var(--${t.cls==='set'?'set':t.cls})">${b?inr(b):'—'}<small>${t.short}</small></div></div>`}).join('')
-  :`<div class="empty">${S.clients.length?'No client matches your search.':'No clients yet.<br>Tap <b>+ New client</b> to add the first one.'}</div>`}</div>
- <button class="btn fab gold" id="addC">+ New client</button>`;
+  :`<div class="empty">${rows.length?'No match for your search.':`No ${book} accounts yet.<br>Tap <b>+ New ${who()}</b> to add the first one.`}</div>`}</div>
+ <button class="btn fab gold" id="addC">+ New ${who()}</button>`;
+ document.querySelectorAll('[data-book]').forEach(b=>b.onclick=()=>{localStorage.setItem('ledger-book',b.dataset.book);view.q='';home();});
  $('#q').oninput=e=>{view.q=e.target.value;const pos=e.target.selectionStart;home();const n=$('#q');n.focus();n.setSelectionRange(pos,pos);};
  document.querySelectorAll('.client').forEach(el=>el.onclick=()=>go({name:'client',id:el.dataset.id}));
  $('#addC').onclick=()=>clientForm();
@@ -164,7 +170,8 @@ function home(){
 }
 
 /* ================= CLIENT FORM ================= */
-function clientForm(c){openSheet(`<h2>${c?'Edit client':'New client'}</h2>
+function clientForm(c){const bk=c?bookOf(c):curBook();openSheet(`<h2>${c?'Edit details':'New '+who()}</h2>
+ <label>Section</label><select id="cb"><option value="business" ${bk==='business'?'selected':''}>Business</option><option value="personal" ${bk==='personal'?'selected':''}>Personal</option></select>
  <label>Name *</label><input id="cn" value="${esc(c?.name||'')}" autocomplete="off">
  <label>Phone (for WhatsApp)</label><input id="cp" inputmode="tel" value="${esc(c?.phone||'')}">
  <label>Place</label><input id="cl" value="${esc(c?.place||'')}">
@@ -172,10 +179,10 @@ function clientForm(c){openSheet(`<h2>${c?'Edit client':'New client'}</h2>
  <div class="row" style="margin-top:16px"><button class="btn alt" id="cx">Cancel</button><button class="btn" id="cs">Save</button></div>`);
  $('#cx').onclick=closeSheet;
  $('#cs').onclick=async()=>{const name=$('#cn').value.trim();if(!name){toast('Enter the client name');return;}
-  const dup=S.clients.find(x=>x.name.toLowerCase()===name.toLowerCase()&&x.id!==c?.id);
+  const dup=S.clients.find(x=>x.name.toLowerCase()===name.toLowerCase()&&x.id!==c?.id&&bookOf(x)===$('#cb').value);
   if(dup&&!confirm(`A client named "${dup.name}" already exists. Save anyway?`))return;
-  const rec={...(c||{id:uid(),createdAt:new Date().toISOString()}),name,phone:$('#cp').value.trim(),place:$('#cl').value.trim(),notes:$('#cno').value.trim()};
-  await put('clients',rec);await load();closeSheet();toast('Client saved');go({name:'client',id:rec.id});};
+  const rec={...(c||{id:uid(),createdAt:new Date().toISOString()}),book:$('#cb').value,name,phone:$('#cp').value.trim(),place:$('#cl').value.trim(),notes:$('#cno').value.trim()};
+  await put('clients',rec);localStorage.setItem('ledger-book',rec.book);await load();closeSheet();toast('Saved');go({name:'client',id:rec.id});};
  setTimeout(()=>$('#cn').focus(),100);}
 
 /* ================= CLIENT VIEW ================= */
@@ -184,20 +191,23 @@ async function client(){const c=S.clients.find(x=>x.id===view.id);if(!c)return g
  $('#app').innerHTML=`
  <div class="banner ${t.cls}"><div class="lbl">${esc(t.lbl)}</div><div class="big">${b?inr(b):'₹0'}</div>
   <div class="hint" style="color:inherit;opacity:.8">${esc([c.phone,c.place].filter(Boolean).join(' · '))}</div></div>
+ <div class="hint" style="margin:-4px 0 10px">${bookOf(c)==='personal'?'Personal':'Business'} account</div>
  <div class="actions">
-  <button class="btn" id="aP">＋ Purchase</button><button class="btn alt" id="aPay">Pay client</button>
-  <button class="btn alt" id="aR">Received money</button><button class="btn gold" id="aS">Statement PDF</button></div>
- <div class="card"><div style="display:flex;align-items:center"><b style="flex:1">History (${list.length})</b><button class="btn alt small" id="ed">Edit client</button></div>
+  <button class="btn" id="aP">＋ Bought from them</button><button class="btn" id="aSale">＋ Sold to them</button>
+  <button class="btn alt" id="aPay">Paid them</button><button class="btn alt" id="aR">Received from them</button>
+  <button class="btn gold" id="aS" style="grid-column:1/-1">Statement PDF (WhatsApp)</button></div>
+ <div class="card"><div style="display:flex;align-items:center"><b style="flex:1">History (${list.length})</b><button class="btn alt small" id="ed">Edit details</button></div>
  ${list.length?list.map(e=>txRow(e,c)).join(''):'<div class="empty">No entries yet. Add a purchase or a payment.</div>'}</div>`;
- $('#aP').onclick=()=>entryForm(c,'purchase');$('#aPay').onclick=()=>entryForm(c,'paid');$('#aR').onclick=()=>entryForm(c,'received');
+ $('#aP').onclick=()=>entryForm(c,'purchase');$('#aSale').onclick=()=>entryForm(c,'sale');$('#aPay').onclick=()=>entryForm(c,'paid');$('#aR').onclick=()=>entryForm(c,'received');
  $('#aS').onclick=()=>statementForm(c);$('#ed').onclick=()=>clientForm(c);
  document.querySelectorAll('[data-void]').forEach(el=>el.onclick=()=>voidForm(c,el.dataset.void));
  for(const e of list)if(e.photo){const blob=await get('photos',e.id);const img=document.getElementById('img_'+e.id);if(blob&&img)img.src=URL.createObjectURL(blob);}
 }
 function txRow(e,c){
- const tag={purchase:'<span class="tag t-p">PURCHASE</span>',paid:'<span class="tag t-pay">PAID</span>',received:'<span class="tag t-r">RECEIVED</span>',void:'<span class="tag t-v">CANCELLED</span>'}[e.type];
+ const tag={purchase:'<span class="tag t-p">BOUGHT</span>',sale:'<span class="tag t-s">SOLD</span>',paid:'<span class="tag t-pay">PAID</span>',received:'<span class="tag t-r">RECEIVED</span>',void:'<span class="tag t-v">CANCELLED</span>'}[e.type];
  let ttl,val='';
  if(e.type==='purchase'){ttl=esc(e.item);val=inr(e.amount);}
+ else if(e.type==='sale'){ttl=esc(e.item);val=inr(e.amount);}
  else if(e.type==='paid'){ttl='Paid to '+esc(c.name)+(e.mode?' · '+esc(e.mode):'');val='− '+inr(e.amount);}
  else if(e.type==='received'){ttl='Received from '+esc(c.name)+(e.mode?' · '+esc(e.mode):'');val='+ '+inr(e.amount);}
  else{const o=S.entries.find(x=>x.id===e.voidOf);ttl=`Cancelled entry #${o?o.no:'?'}`;}
@@ -212,14 +222,14 @@ function txRow(e,c){
 /* ================= ENTRY FORMS ================= */
 const MODES=['Cash','UPI','Bank transfer','Cheque','Other'];
 function entryForm(c,type){
- const isP=type==='purchase';
- openSheet(`<h2>${isP?'New purchase':type==='paid'?'Pay '+esc(c.name):'Received from '+esc(c.name)}</h2>
- <div class="hint">${isP?'Record an item bought and the agreed price. If you paid something now, enter it too.':type==='paid'?'Money you gave the client (part payment, settlement or advance).':'Money the client gave back to you.'}</div>
+ const isP=type==='purchase'||type==='sale',isS=type==='sale';
+ openSheet(`<h2>${type==='purchase'?'Bought from '+esc(c.name):isS?'Sold to '+esc(c.name):type==='paid'?'Paid '+esc(c.name):'Received from '+esc(c.name)}</h2>
+ <div class="hint">${type==='purchase'?'An item you bought from them, at the agreed price. If you paid something now, enter it too.':isS?'An item you sold to them, at the agreed price. If they paid something now, enter it too.':type==='paid'?'Money you gave the client (part payment, settlement or advance).':'Money the client gave back to you.'}</div>
  <label>Date</label><input id="fd" type="date" value="${today()}" max="${today()}">
  ${isP?`<label>Item *</label><input id="fi" placeholder="e.g. Brass lamp, Chettinad">
   <label>Description</label><textarea id="fde" placeholder="Condition, size, age, any detail"></textarea>
   <label>Agreed price (₹) *</label><input id="fa" inputmode="numeric" placeholder="0">
-  <label>Paid now (₹)</label><input id="fpn" inputmode="numeric" placeholder="0 if nothing paid now">
+  <label>${isS?'Received now':'Paid now'} (₹)</label><input id="fpn" inputmode="numeric" placeholder="0 if nothing ${isS?'received':'paid'} now">
   <label>Payment mode</label><select id="fm">${MODES.map(m=>`<option>${m}</option>`).join('')}</select>
   <label>Photo of item (optional)</label><input id="fph" type="file" accept="image/*">`
  :`<label>Amount (₹) *</label><input id="fa" inputmode="numeric" placeholder="0">
@@ -228,7 +238,7 @@ function entryForm(c,type){
  <div class="preview" id="pv"></div>
  <div class="row" style="margin-top:16px"><button class="btn alt" id="cx">Cancel</button><button class="btn" id="sv">Save</button></div>
  <p class="hint">Saved entries cannot be edited. Mistakes are fixed with "Cancel entry", which stays on record.</p>`);
- const pv=()=>{const a=num($('#fa').value)||0,pn=isP?(num($('#fpn').value)||0):0;const nb=balanceOf(c.id)+(isP?a-pn:sign[type]*a);const t=balText(nb,c.name);
+ const pv=()=>{const a=num($('#fa').value)||0,pn=isP?(num($('#fpn').value)||0):0;const nb=balanceOf(c.id)+(isP?sign[type]*a+(isS?pn:-pn):sign[type]*a);const t=balText(nb,c.name);
    $('#pv').innerHTML=a||pn?`After saving: <span style="color:var(--${t.cls})">${t.lbl}${nb?' '+inr(nb):''}</span>`:'';};
  ['#fa','#fpn'].forEach(s=>{const el=$(s);if(el)el.oninput=pv;});
  $('#cx').onclick=closeSheet;
@@ -236,11 +246,11 @@ function entryForm(c,type){
   if(!(a>0)){toast('Enter a valid amount');return;}
   const now=new Date().toISOString();
   if(isP){const item=$('#fi').value.trim();if(!item){toast('Enter the item name');return;}
-   const pn=num($('#fpn').value||0);if(isNaN(pn)||pn<0){toast('Paid now must be 0 or more');return;}
+   const pn=num($('#fpn').value||0);if(isNaN(pn)||pn<0){toast('Amount paid now must be 0 or more');return;}
    const id=uid();const f=$('#fph').files[0];let photo=false;
    if(f){try{await put('photos',await shrink(f),id);photo=true;}catch(e){toast('Photo could not be saved');}}
-   await put('entries',{id,no:await nextNo(),clientId:c.id,type:'purchase',date,createdAt:now,amount:a,item,desc:$('#fde').value.trim(),photo});
-   if(pn>0)await put('entries',{id:uid(),no:await nextNo(),clientId:c.id,type:'paid',date,createdAt:now,amount:pn,mode:$('#fm').value,note:'Paid at purchase of '+item});
+   await put('entries',{id,no:await nextNo(),clientId:c.id,type,date,createdAt:now,amount:a,item,desc:$('#fde').value.trim(),photo});
+   if(pn>0)await put('entries',{id:uid(),no:await nextNo(),clientId:c.id,type:isS?'received':'paid',date,createdAt:now,amount:pn,mode:$('#fm').value,note:(isS?'Received at sale of ':'Paid at purchase of ')+item});
   }else await put('entries',{id:uid(),no:await nextNo(),clientId:c.id,type,date,createdAt:now,amount:a,mode:$('#fm').value,note:$('#fn').value.trim()});
   await load();closeSheet();toast('Saved');render();};
  setTimeout(()=>(isP?$('#fi'):$('#fa')).focus(),100);}
@@ -264,7 +274,7 @@ function statementForm(c){const l=clientEntries(c.id);const first=l.length?l[0].
  <div class="row" style="margin-top:16px"><button class="btn alt" id="cx">Close</button><button class="btn gold" id="sg">Create & share</button></div>`);
  $('#cx').onclick=closeSheet;$('#sg').onclick=()=>makePDF(c,$('#sf').value,$('#st').value);}
 async function makePDF(c,from,to){
- const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',format:'a4'});const W=doc.internal.pageSize.getWidth();
+ const {jsPDF}=window.jspdf;const cw=bookOf(c)==='personal'?'person':'client';const doc=new jsPDF({unit:'pt',format:'a4',orientation:'landscape'});const W=doc.internal.pageSize.getWidth();
  const all=withRunning(c.id);const before=all.filter(e=>e.date<from);const inRange=all.filter(e=>e.date>=from&&e.date<=to);
  const opening=before.length?before[before.length-1].run:0;
  const ink=[29,36,32],brand=[31,58,46];
@@ -274,26 +284,27 @@ async function makePDF(c,from,to){
  doc.setTextColor(...ink);doc.setFontSize(12);doc.setFont('helvetica','bold');doc.text('Account statement: '+c.name,36,98);
  doc.setFont('helvetica','normal');doc.setFontSize(10);
  doc.text([c.phone,c.place].filter(Boolean).join('  |  ')||' ',36,114);
- doc.text(`Period: ${fdate(from)} to ${fdate(to)}`,36,130);doc.text('Generated: '+fstamp(new Date().toISOString()),W-36,130,{align:'right'});
- const bal=v=>v===0?'Settled':rs(v)+(v>0?' (payable to client)':' (client owes)');
- const body=[[{content:'Opening balance',colSpan:6,styles:{fontStyle:'bold'}},bal(opening)]];
+ doc.text(`${bookOf(c)==='personal'?'Personal':'Business'} account  |  Period: ${fdate(from)} to ${fdate(to)}`,36,130);doc.text('Generated: '+fstamp(new Date().toISOString()),W-36,130,{align:'right'});
+ const bal=v=>v===0?'Settled':rs(v)+(v>0?' (payable to '+cw+')':' ('+cw+' owes)');
+ const body=[[{content:'Opening balance',colSpan:7,styles:{fontStyle:'bold'}},bal(opening)]];
  for(const e of inRange){let part;
-  if(e.type==='purchase')part='Purchase: '+e.item+(e.desc?' - '+e.desc:'');
-  else if(e.type==='paid')part='Paid to client'+(e.mode?' ('+e.mode+')':'')+(e.note?' - '+e.note:'');
-  else if(e.type==='received')part='Received from client'+(e.mode?' ('+e.mode+')':'')+(e.note?' - '+e.note:'');
+  if(e.type==='purchase')part='Bought from '+cw+': '+e.item+(e.desc?' - '+e.desc:'');
+  else if(e.type==='sale')part='Sold to '+cw+': '+e.item+(e.desc?' - '+e.desc:'');
+  else if(e.type==='paid')part='Paid to '+cw+(e.mode?' ('+e.mode+')':'')+(e.note?' - '+e.note:'');
+  else if(e.type==='received')part='Received from '+cw+(e.mode?' ('+e.mode+')':'')+(e.note?' - '+e.note:'');
   else{const o=S.entries.find(x=>x.id===e.voidOf);part=`CANCELLED entry #${o?o.no:'?'} - ${e.reason}`;}
   if(e.voided)part+='  [CANCELLED]';
-  body.push([String(e.no),fdate(e.date),part,e.type==='purchase'?rs(e.amount):'',e.type==='paid'?rs(e.amount):'',e.type==='received'?rs(e.amount):'',e.type==='void'?'':(e.voided?'-':bal(e.run))]);}
+  body.push([String(e.no),fdate(e.date),part,e.type==='purchase'?rs(e.amount):'',e.type==='sale'?rs(e.amount):'',e.type==='paid'?rs(e.amount):'',e.type==='received'?rs(e.amount):'',e.type==='void'?'':(e.voided?'-':bal(e.run))]);}
  const closing=inRange.length?inRange[inRange.length-1].run:opening;
- doc.autoTable({startY:144,head:[['#','Date','Particulars','Purchase value','Paid to client','Received','Balance']],body,
+ doc.autoTable({startY:144,head:[['#','Date','Particulars','Bought from '+cw,'Sold to '+cw,'Paid to '+cw,'Received','Balance']],body,
   styles:{fontSize:8.5,cellPadding:4,textColor:ink,lineColor:[228,222,210],lineWidth:.5},headStyles:{fillColor:brand,textColor:255},
-  columnStyles:{0:{cellWidth:24},1:{cellWidth:56},3:{halign:'right',cellWidth:64},4:{halign:'right',cellWidth:64},5:{halign:'right',cellWidth:56},6:{cellWidth:90}},
+  columnStyles:{0:{cellWidth:26},1:{cellWidth:60},3:{halign:'right',cellWidth:78},4:{halign:'right',cellWidth:78},5:{halign:'right',cellWidth:74},6:{halign:'right',cellWidth:70},7:{cellWidth:120}},
   margin:{left:36,right:36},
   didParseCell:d=>{if(d.section==='body'&&typeof d.cell.raw==='string'&&d.cell.raw.includes('[CANCELLED]'))d.cell.styles.textColor=[150,150,150];}});
  let y=doc.lastAutoTable.finalY+22;const live=inRange.filter(e=>!e.voided&&e.type!=='void');
- const tP=live.filter(e=>e.type==='purchase').reduce((s,e)=>s+e.amount,0),tPay=live.filter(e=>e.type==='paid').reduce((s,e)=>s+e.amount,0),tR=live.filter(e=>e.type==='received').reduce((s,e)=>s+e.amount,0);
- if(y>720){doc.addPage();y=60;}
- doc.setFontSize(10);doc.text(`Total purchases: ${rs(tP)}    Total paid to client: ${rs(tPay)}    Total received: ${rs(tR)}`,36,y);
+ const tS=live.filter(e=>e.type==='sale').reduce((s,e)=>s+e.amount,0),tP=live.filter(e=>e.type==='purchase').reduce((s,e)=>s+e.amount,0),tPay=live.filter(e=>e.type==='paid').reduce((s,e)=>s+e.amount,0),tR=live.filter(e=>e.type==='received').reduce((s,e)=>s+e.amount,0);
+ if(y>doc.internal.pageSize.getHeight()-90){doc.addPage();y=60;}
+ doc.setFontSize(10);doc.text(`Total bought: ${rs(tP)}    Total sold: ${rs(tS)}    Total paid to ${cw}: ${rs(tPay)}    Total received: ${rs(tR)}`,36,y);
  doc.setFont('helvetica','bold');doc.setFontSize(12);
  const who=S.meta.business||S.meta.owner||'Dealer';
  doc.text(closing>0?`Closing balance: ${rs(closing)} payable by ${who} to ${c.name}`:closing<0?`Closing balance: ${rs(closing)} payable by ${c.name} to ${who}`:'Closing balance: Fully settled',36,y+20);
