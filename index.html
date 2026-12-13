@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f3a2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ledger">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<title>Dealer Ledger</title>
+<style>
+:root{--bg:#f6f3ec;--card:#fff;--ink:#1d2420;--mute:#6b736d;--line:#e4ded2;--brand:#1f3a2e;--brand2:#2e5a45;--gold:#b08a3e;
+--owe:#b4462f;--oweBg:#fbece8;--adv:#24704f;--advBg:#e6f3ec;--set:#5b6560;--setBg:#eef0ee;--r:16px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+body{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:10;background:var(--brand);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;align-items:center;gap:10px}
+header h1{font-size:18px;margin:0;font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header button{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:10px;padding:8px 12px;font-size:15px}
+main{max-width:720px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.sum div{border-radius:var(--r);padding:12px}
+.sum small{display:block;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;opacity:.85}
+.sum b{font-size:20px}
+.owe{background:var(--oweBg);color:var(--owe)}.adv{background:var(--advBg);color:var(--adv)}.set{background:var(--setBg);color:var(--set)}
+input,select,textarea{width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+textarea{min-height:70px}
+label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:10px 0 4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;padding:13px 16px;font:600 16px/1 inherit;font-family:inherit;background:var(--brand);color:#fff;cursor:pointer}
+.btn.alt{background:#fff;color:var(--brand);border:1.5px solid var(--brand)}
+.btn.gold{background:var(--gold)}
+.btn.red{background:var(--owe)}
+.btn.small{padding:9px 12px;font-size:14px}
+.btn.block{width:100%}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.client{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.client:last-child{border-bottom:0}
+.av{width:42px;height:42px;border-radius:50%;background:var(--brand2);color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.client .n{font-weight:600}.client .s{font-size:13px;color:var(--mute)}
+.amt{margin-left:auto;text-align:right;font-weight:700;white-space:nowrap}
+.amt small{display:block;font-size:11px;font-weight:600}
+.banner{border-radius:var(--r);padding:16px;margin-bottom:12px}
+.banner .big{font-size:26px;font-weight:800}
+.banner .lbl{font-size:15px;font-weight:600}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.tx{padding:12px 2px;border-bottom:1px solid var(--line)}
+.tx:last-child{border-bottom:0}
+.tx .top{display:flex;gap:8px;align-items:baseline}
+.tx .ttl{font-weight:600;flex:1}
+.tx .val{font-weight:700;white-space:nowrap}
+.tx .meta{font-size:12.5px;color:var(--mute);margin-top:2px}
+.tx .bal{font-size:12.5px;margin-top:3px}
+.tx img{width:72px;height:72px;object-fit:cover;border-radius:10px;margin-top:6px;border:1px solid var(--line)}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;margin-right:6px;vertical-align:1px}
+.t-p{background:#f3ead8;color:#7a5a17}.t-pay{background:#e6eef8;color:#2a4f7a}.t-r{background:var(--advBg);color:var(--adv)}.t-v{background:#eee;color:#666}
+.voided .ttl,.voided .val{text-decoration:line-through;color:#999}
+.empty{text-align:center;color:var(--mute);padding:30px 10px}
+.fab{position:fixed;right:18px;bottom:calc(20px + env(safe-area-inset-bottom));border-radius:999px;padding:16px 20px;box-shadow:0 6px 20px rgba(0,0,0,.2);z-index:20}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:none;align-items:flex-end;justify-content:center}
+.sheet.on{display:flex}
+.sheet .box{background:var(--bg);width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.sheet h2{margin:0 0 6px;font-size:20px}
+.hint{font-size:13px;color:var(--mute)}
+.warn{background:#fff6df;border:1px solid #eed9a0;color:#6b5312;border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1d2420;color:#fff;padding:10px 16px;border-radius:12px;z-index:80;display:none;font-size:14px;max-width:90%}
+.seg{display:flex;background:#e9e4d9;border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:transparent;padding:10px 6px;border-radius:10px;font:600 14px inherit;font-family:inherit;color:var(--mute)}
+.seg button.on{background:#fff;color:var(--brand);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.preview{font-weight:600;margin-top:8px;font-size:14px}
+</style>
+</head>
+<body>
+<header><button id="back" style="display:none" aria-label="Back">‹ Back</button><h1 id="title">Dealer Ledger</h1><button id="setBtn" aria-label="Settings">⚙︎</button></header>
+<main id="app"></main>
+<div class="sheet" id="sheet"><div class="box" id="sheetBox"></div></div>
+<div class="toast" id="toast"></div>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="vendor/jspdf.plugin.autotable.min.js"></script>
+<script>
+"use strict";
+/* ================= STORAGE (IndexedDB, on this phone only) ================= */
+const DBN='dealer-ledger',VER=1;let idb;
+function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open(DBN,VER);
+ r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('clients',{keyPath:'id'});d.createObjectStore('entries',{keyPath:'id'});d.createObjectStore('photos');d.createObjectStore('meta');};
+ r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+function tx(store,mode='readonly'){return idb.transaction(store,mode).objectStore(store);}
+const P=req=>new Promise((res,rej)=>{req.onsuccess=()=>res(req.result);req.onerror=()=>rej(req.error);});
+const getAll=s=>P(tx(s).getAll());
+const put=(s,v,k)=>P(k===undefined?tx(s,'readwrite').put(v):tx(s,'readwrite').put(v,k));
+const get=(s,k)=>P(tx(s).get(k));
+let S={clients:[],entries:[],meta:{}};
+async function load(){S.clients=await getAll('clients');S.entries=await getAll('entries');
+ S.meta=(await get('meta','settings'))||{};S.meta.lastBackup=(await get('meta','lastBackup'))||null;S.meta.seq=(await get('meta','seq'))||0;}
+async function nextNo(){S.meta.seq=(S.meta.seq||0)+1;await put('meta',S.meta.seq,'seq');return S.meta.seq;}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+
+/* ================= MONEY LOGIC =================
+ balance > 0 : dealer owes the client
+ balance < 0 : client owes the dealer (dealer paid extra / advance)
+ purchase  +amount   (agreed price of an item bought from the client)
+ paid      -amount   (dealer paid the client)
+ received  +amount   (client paid money back to the dealer)
+ void      cancels one earlier entry (kept on record with reason)          */
+const sign={purchase:1,paid:-1,received:1};
+function voidedIds(list){return new Set(list.filter(e=>e.type==='void').map(e=>e.voidOf));}
+function clientEntries(cid){return S.entries.filter(e=>e.clientId===cid).sort((a,b)=>a.date.localeCompare(b.date)||a.no-b.no);}
+function balanceOf(cid){const l=clientEntries(cid),v=voidedIds(l);return l.reduce((s,e)=>s+(sign[e.type]&&!v.has(e.id)?sign[e.type]*e.amount:0),0);}
+function withRunning(cid){const l=clientEntries(cid),v=voidedIds(l);let b=0;return l.map(e=>{const isV=v.has(e.id);if(sign[e.type]&&!isV)b+=sign[e.type]*e.amount;return {...e,voided:isV,run:b};});}
+
+/* ================= HELPERS ================= */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr=n=>'₹'+Math.abs(Math.round(n)).toLocaleString('en-IN');
+const rs=n=>'Rs. '+Math.abs(Math.round(n)).toLocaleString('en-IN');
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);};
+const fdate=s=>{const [y,m,d]=s.split('-');return `${d}/${m}/${y}`;};
+const fstamp=iso=>{const d=new Date(iso);return d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});};
+const num=v=>{const n=Number(String(v).replace(/[,₹\s]/g,''));return isFinite(n)?Math.round(n):NaN;};
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',2600);}
+function balText(b,name){if(b>0)return {cls:'owe',lbl:`You owe ${name}`,short:'You owe'};if(b<0)return {cls:'adv',lbl:`${name} owes you (advance)`,short:'Owes you'};return {cls:'set',lbl:'All settled',short:'Settled'};}
+function openSheet(html){$('#sheetBox').innerHTML=html;$('#sheet').classList.add('on');}
+function closeSheet(){$('#sheet').classList.remove('on');}
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet();});
+const initials=n=>n.trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase()||'?';
+const label={purchase:'Purchase',paid:'Paid to client',received:'Received from client',void:'Cancelled entry'};
+
+/* ================= NAV ================= */
+let view={name:'home'};
+function go(v){view=v;render();window.scrollTo(0,0);}
+$('#back').onclick=()=>go({name:'home'});
+$('#setBtn').onclick=()=>go({name:'settings'});
+function render(){const isHome=view.name==='home';$('#back').style.display=isHome?'none':'';
+ $('#setBtn').style.display=view.name==='settings'?'none':'';
+ ({home,client,settings})[view.name]();}
+
+/* ================= HOME ================= */
+function backupDue(){if(!S.entries.length)return false;if(!S.meta.lastBackup)return true;return (Date.now()-new Date(S.meta.lastBackup))/864e5>=7;}
+function home(){
+ $('#title').textContent=S.meta.business||'Dealer Ledger';
+ let owe=0,adv=0;const rows=S.clients.map(c=>{const b=balanceOf(c.id);if(b>0)owe+=b;else adv-=b;
+   const last=clientEntries(c.id).reduce((m,e)=>e.createdAt>m?e.createdAt:m,c.createdAt);return {c,b,last};});
+ rows.sort((a,b)=>b.last.localeCompare(a.last));
+ const q=(view.q||'').toLowerCase();
+ const list=rows.filter(r=>!q||r.c.name.toLowerCase().includes(q)||(r.c.phone||'').includes(q)||(r.c.place||'').toLowerCase().includes(q));
+ $('#app').innerHTML=`
+ ${backupDue()?`<div class="warn"><b>Backup reminder:</b> your data lives only on this phone. ${S.meta.lastBackup?'Last backup '+fstamp(S.meta.lastBackup)+'.':'No backup yet.'} <a href="#" id="bk">Back up now</a></div>`:''}
+ <div class="sum"><div class="owe"><small>You owe clients</small><b>${inr(owe)}</b></div><div class="adv"><small>Clients owe you</small><b>${inr(adv)}</b></div></div>
+ <input id="q" placeholder="Search client by name, phone or place" value="${esc(view.q||'')}" style="margin-bottom:12px">
+ <div class="card" style="padding:4px 12px">${list.length?list.map(({c,b})=>{const t=balText(b,c.name);return `
+  <div class="client" data-id="${c.id}"><div class="av">${esc(initials(c.name))}</div><div><div class="n">${esc(c.name)}</div><div class="s">${esc([c.place,c.phone].filter(Boolean).join(' · '))||'&nbsp;'}</div></div>
+  <div class="amt" style="color:var(--${t.cls==='set'?'set':t.cls})">${b?inr(b):'—'}<small>${t.short}</small></div></div>`}).join('')
+  :`<div class="empty">${S.clients.length?'No client matches your search.':'No clients yet.<br>Tap <b>+ New client</b> to add the first one.'}</div>`}</div>
+ <button class="btn fab gold" id="addC">+ New client</button>`;
+ $('#q').oninput=e=>{view.q=e.target.value;const pos=e.target.selectionStart;home();const n=$('#q');n.focus();n.setSelectionRange(pos,pos);};
+ document.querySelectorAll('.client').forEach(el=>el.onclick=()=>go({name:'client',id:el.dataset.id}));
+ $('#addC').onclick=()=>clientForm();
+ const bk=$('#bk');if(bk)bk.onclick=e=>{e.preventDefault();doBackup();};
+}
+
+/* ================= CLIENT FORM ================= */
+function clientForm(c){openSheet(`<h2>${c?'Edit client':'New client'}</h2>
+ <label>Name *</label><input id="cn" value="${esc(c?.name||'')}" autocomplete="off">
+ <label>Phone (for WhatsApp)</label><input id="cp" inputmode="tel" value="${esc(c?.phone||'')}">
+ <label>Place</label><input id="cl" value="${esc(c?.place||'')}">
+ <label>Notes</label><textarea id="cno">${esc(c?.notes||'')}</textarea>
+ <div class="row" style="margin-top:16px"><button class="btn alt" id="cx">Cancel</button><button class="btn" id="cs">Save</button></div>`);
+ $('#cx').onclick=closeSheet;
+ $('#cs').onclick=async()=>{const name=$('#cn').value.trim();if(!name){toast('Enter the client name');return;}
+  const dup=S.clients.find(x=>x.name.toLowerCase()===name.toLowerCase()&&x.id!==c?.id);
+  if(dup&&!confirm(`A client named "${dup.name}" already exists. Save anyway?`))return;
+  const rec={...(c||{id:uid(),createdAt:new Date().toISOString()}),name,phone:$('#cp').value.trim(),place:$('#cl').value.trim(),notes:$('#cno').value.trim()};
+  await put('clients',rec);await load();closeSheet();toast('Client saved');go({name:'client',id:rec.id});};
+ setTimeout(()=>$('#cn').focus(),100);}
+
+/* ================= CLIENT VIEW ================= */
+async function client(){const c=S.clients.find(x=>x.id===view.id);if(!c)return go({name:'home'});
+ $('#title').textContent=c.name;const b=balanceOf(c.id),t=balText(b,c.name),list=withRunning(c.id).reverse();
+ $('#app').innerHTML=`
+ <div class="banner ${t.cls}"><div class="lbl">${esc(t.lbl)}</div><div class="big">${b?inr(b):'₹0'}</div>
+  <div class="hint" style="color:inherit;opacity:.8">${esc([c.phone,c.place].filter(Boolean).join(' · '))}</div></div>
+ <div class="actions">
+  <button class="btn" id="aP">＋ Purchase</button><button class="btn alt" id="aPay">Pay client</button>
+  <button class="btn alt" id="aR">Received money</button><button class="btn gold" id="aS">Statement PDF</button></div>
+ <div class="card"><div style="display:flex;align-items:center"><b style="flex:1">History (${list.length})</b><button class="btn alt small" id="ed">Edit client</button></div>
+ ${list.length?list.map(e=>txRow(e,c)).join(''):'<div class="empty">No entries yet. Add a purchase or a payment.</div>'}</div>`;
+ $('#aP').onclick=()=>entryForm(c,'purchase');$('#aPay').onclick=()=>entryForm(c,'paid');$('#aR').onclick=()=>entryForm(c,'received');
+ $('#aS').onclick=()=>statementForm(c);$('#ed').onclick=()=>clientForm(c);
+ document.querySelectorAll('[data-void]').forEach(el=>el.onclick=()=>voidForm(c,el.dataset.void));
+ for(const e of list)if(e.photo){const blob=await get('photos',e.id);const img=document.getElementById('img_'+e.id);if(blob&&img)img.src=URL.createObjectURL(blob);}
+}
+function txRow(e,c){
+ const tag={purchase:'<span class="tag t-p">PURCHASE</span>',paid:'<span class="tag t-pay">PAID</span>',received:'<span class="tag t-r">RECEIVED</span>',void:'<span class="tag t-v">CANCELLED</span>'}[e.type];
+ let ttl,val='';
+ if(e.type==='purchase'){ttl=esc(e.item);val=inr(e.amount);}
+ else if(e.type==='paid'){ttl='Paid to '+esc(c.name)+(e.mode?' · '+esc(e.mode):'');val='− '+inr(e.amount);}
+ else if(e.type==='received'){ttl='Received from '+esc(c.name)+(e.mode?' · '+esc(e.mode):'');val='+ '+inr(e.amount);}
+ else{const o=S.entries.find(x=>x.id===e.voidOf);ttl=`Cancelled entry #${o?o.no:'?'}`;}
+ const rt=balText(e.run,c.name);
+ return `<div class="tx ${e.voided?'voided':''}"><div class="top">${tag}<span class="ttl">${ttl}</span><span class="val">${val}</span></div>
+ ${e.desc?`<div class="meta">${esc(e.desc)}</div>`:''}${e.note?`<div class="meta">Note: ${esc(e.note)}</div>`:''}${e.reason?`<div class="meta">Reason: ${esc(e.reason)}</div>`:''}
+ ${e.photo?`<img id="img_${e.id}" alt="item photo">`:''}
+ <div class="meta">#${e.no} · ${fdate(e.date)} · recorded ${fstamp(e.createdAt)}${e.voided?' · <b>cancelled</b>':''}</div>
+ ${e.type!=='void'&&!e.voided?`<div class="bal">Balance after: <b style="color:var(--${rt.cls})">${e.run?inr(e.run)+' '+(e.run>0?'(you owe)':'(owes you)'):'settled'}</b>
+  <a href="#" data-void="${e.id}" style="float:right;color:var(--mute);font-size:12px">Cancel entry</a></div>`:''}</div>`;}
+
+/* ================= ENTRY FORMS ================= */
+const MODES=['Cash','UPI','Bank transfer','Cheque','Other'];
+function entryForm(c,type){
+ const isP=type==='purchase';
+ openSheet(`<h2>${isP?'New purchase':type==='paid'?'Pay '+esc(c.name):'Received from '+esc(c.name)}</h2>
+ <div class="hint">${isP?'Record an item bought and the agreed price. If you paid something now, enter it too.':type==='paid'?'Money you gave the client (part payment, settlement or advance).':'Money the client gave back to you.'}</div>
+ <label>Date</label><input id="fd" type="date" value="${today()}" max="${today()}">
+ ${isP?`<label>Item *</label><input id="fi" placeholder="e.g. Brass lamp, Chettinad">
+  <label>Description</label><textarea id="fde" placeholder="Condition, size, age, any detail"></textarea>
+  <label>Agreed price (₹) *</label><input id="fa" inputmode="numeric" placeholder="0">
+  <label>Paid now (₹)</label><input id="fpn" inputmode="numeric" placeholder="0 if nothing paid now">
+  <label>Payment mode</label><select id="fm">${MODES.map(m=>`<option>${m}</option>`).join('')}</select>
+  <label>Photo of item (optional)</label><input id="fph" type="file" accept="image/*">`
+ :`<label>Amount (₹) *</label><input id="fa" inputmode="numeric" placeholder="0">
+  <label>Mode</label><select id="fm">${MODES.map(m=>`<option>${m}</option>`).join('')}</select>
+  <label>Note</label><input id="fn" placeholder="e.g. part payment for brass lamp">`}
+ <div class="preview" id="pv"></div>
+ <div class="row" style="margin-top:16px"><button class="btn alt" id="cx">Cancel</button><button class="btn" id="sv">Save</button></div>
+ <p class="hint">Saved entries cannot be edited. Mistakes are fixed with "Cancel entry", which stays on record.</p>`);
+ const pv=()=>{const a=num($('#fa').value)||0,pn=isP?(num($('#fpn').value)||0):0;const nb=balanceOf(c.id)+(isP?a-pn:sign[type]*a);const t=balText(nb,c.name);
+   $('#pv').innerHTML=a||pn?`After saving: <span style="color:var(--${t.cls})">${t.lbl}${nb?' '+inr(nb):''}</span>`:'';};
+ ['#fa','#fpn'].forEach(s=>{const el=$(s);if(el)el.oninput=pv;});
+ $('#cx').onclick=closeSheet;
+ $('#sv').onclick=async()=>{const date=$('#fd').value||today();const a=num($('#fa').value);
+  if(!(a>0)){toast('Enter a valid amount');return;}
+  const now=new Date().toISOString();
+  if(isP){const item=$('#fi').value.trim();if(!item){toast('Enter the item name');return;}
+   const pn=num($('#fpn').value||0);if(isNaN(pn)||pn<0){toast('Paid now must be 0 or more');return;}
+   const id=uid();const f=$('#fph').files[0];let photo=false;
+   if(f){try{await put('photos',await shrink(f),id);photo=true;}catch(e){toast('Photo could not be saved');}}
+   await put('entries',{id,no:await nextNo(),clientId:c.id,type:'purchase',date,createdAt:now,amount:a,item,desc:$('#fde').value.trim(),photo});
+   if(pn>0)await put('entries',{id:uid(),no:await nextNo(),clientId:c.id,type:'paid',date,createdAt:now,amount:pn,mode:$('#fm').value,note:'Paid at purchase of '+item});
+  }else await put('entries',{id:uid(),no:await nextNo(),clientId:c.id,type,date,createdAt:now,amount:a,mode:$('#fm').value,note:$('#fn').value.trim()});
+  await load();closeSheet();toast('Saved');render();};
+ setTimeout(()=>(isP?$('#fi'):$('#fa')).focus(),100);}
+function shrink(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const m=900,s=Math.min(1,m/Math.max(img.width,img.height));
+ const cv=document.createElement('canvas');cv.width=img.width*s;cv.height=img.height*s;cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+ cv.toBlob(b=>b?res(b):rej(),'image/jpeg',.72);URL.revokeObjectURL(img.src);};img.onerror=rej;img.src=URL.createObjectURL(file);});}
+function voidForm(c,id){const e=S.entries.find(x=>x.id===id);
+ openSheet(`<h2>Cancel entry #${e.no}?</h2><p>${esc(label[e.type])} of ${inr(e.amount)} on ${fdate(e.date)}${e.item?' ('+esc(e.item)+')':''}.</p>
+ <p class="hint">The entry stays in the history, marked cancelled, and stops counting in the balance. This shows clients that nothing was hidden.</p>
+ <label>Reason *</label><input id="vr" placeholder="e.g. wrong amount entered">
+ <div class="row" style="margin-top:16px"><button class="btn alt" id="cx">Keep it</button><button class="btn red" id="vs">Cancel entry</button></div>`);
+ $('#cx').onclick=closeSheet;
+ $('#vs').onclick=async()=>{const r=$('#vr').value.trim();if(!r){toast('Enter a reason');return;}
+  await put('entries',{id:uid(),no:await nextNo(),clientId:c.id,type:'void',voidOf:id,date:today(),createdAt:new Date().toISOString(),amount:0,reason:r});
+  await load();closeSheet();toast('Entry cancelled');render();};}
+
+/* ================= STATEMENT PDF ================= */
+function statementForm(c){const l=clientEntries(c.id);const first=l.length?l[0].date:today();
+ openSheet(`<h2>Statement for ${esc(c.name)}</h2><div class="hint">A PDF with every entry and the running balance, to send on WhatsApp.</div>
+ <label>From</label><input id="sf" type="date" value="${first}"><label>To</label><input id="st" type="date" value="${today()}">
+ <div class="row" style="margin-top:16px"><button class="btn alt" id="cx">Close</button><button class="btn gold" id="sg">Create & share</button></div>`);
+ $('#cx').onclick=closeSheet;$('#sg').onclick=()=>makePDF(c,$('#sf').value,$('#st').value);}
+async function makePDF(c,from,to){
+ const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',format:'a4'});const W=doc.internal.pageSize.getWidth();
+ const all=withRunning(c.id);const before=all.filter(e=>e.date<from);const inRange=all.filter(e=>e.date>=from&&e.date<=to);
+ const opening=before.length?before[before.length-1].run:0;
+ const ink=[29,36,32],brand=[31,58,46];
+ doc.setFillColor(...brand);doc.rect(0,0,W,70,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(17);
+ doc.text(S.meta.business||'Account Statement',36,32);doc.setFont('helvetica','normal');doc.setFontSize(10);
+ doc.text([S.meta.owner,S.meta.phone].filter(Boolean).join('  |  ')||' ',36,50);
+ doc.setTextColor(...ink);doc.setFontSize(12);doc.setFont('helvetica','bold');doc.text('Account statement: '+c.name,36,98);
+ doc.setFont('helvetica','normal');doc.setFontSize(10);
+ doc.text([c.phone,c.place].filter(Boolean).join('  |  ')||' ',36,114);
+ doc.text(`Period: ${fdate(from)} to ${fdate(to)}`,36,130);doc.text('Generated: '+fstamp(new Date().toISOString()),W-36,130,{align:'right'});
+ const bal=v=>v===0?'Settled':rs(v)+(v>0?' (payable to client)':' (client owes)');
+ const body=[[{content:'Opening balance',colSpan:6,styles:{fontStyle:'bold'}},bal(opening)]];
+ for(const e of inRange){let part;
+  if(e.type==='purchase')part='Purchase: '+e.item+(e.desc?' - '+e.desc:'');
+  else if(e.type==='paid')part='Paid to client'+(e.mode?' ('+e.mode+')':'')+(e.note?' - '+e.note:'');
+  else if(e.type==='received')part='Received from client'+(e.mode?' ('+e.mode+')':'')+(e.note?' - '+e.note:'');
+  else{const o=S.entries.find(x=>x.id===e.voidOf);part=`CANCELLED entry #${o?o.no:'?'} - ${e.reason}`;}
+  if(e.voided)part+='  [CANCELLED]';
+  body.push([String(e.no),fdate(e.date),part,e.type==='purchase'?rs(e.amount):'',e.type==='paid'?rs(e.amount):'',e.type==='received'?rs(e.amount):'',e.type==='void'?'':(e.voided?'-':bal(e.run))]);}
+ const closing=inRange.length?inRange[inRange.length-1].run:opening;
+ doc.autoTable({startY:144,head:[['#','Date','Particulars','Purchase value','Paid to client','Received','Balance']],body,
+  styles:{fontSize:8.5,cellPadding:4,textColor:ink,lineColor:[228,222,210],lineWidth:.5},headStyles:{fillColor:brand,textColor:255},
+  columnStyles:{0:{cellWidth:24},1:{cellWidth:56},3:{halign:'right',cellWidth:64},4:{halign:'right',cellWidth:64},5:{halign:'right',cellWidth:56},6:{cellWidth:90}},
+  margin:{left:36,right:36},
+  didParseCell:d=>{if(d.section==='body'&&typeof d.cell.raw==='string'&&d.cell.raw.includes('[CANCELLED]'))d.cell.styles.textColor=[150,150,150];}});
+ let y=doc.lastAutoTable.finalY+22;const live=inRange.filter(e=>!e.voided&&e.type!=='void');
+ const tP=live.filter(e=>e.type==='purchase').reduce((s,e)=>s+e.amount,0),tPay=live.filter(e=>e.type==='paid').reduce((s,e)=>s+e.amount,0),tR=live.filter(e=>e.type==='received').reduce((s,e)=>s+e.amount,0);
+ if(y>720){doc.addPage();y=60;}
+ doc.setFontSize(10);doc.text(`Total purchases: ${rs(tP)}    Total paid to client: ${rs(tPay)}    Total received: ${rs(tR)}`,36,y);
+ doc.setFont('helvetica','bold');doc.setFontSize(12);
+ const who=S.meta.business||S.meta.owner||'Dealer';
+ doc.text(closing>0?`Closing balance: ${rs(closing)} payable by ${who} to ${c.name}`:closing<0?`Closing balance: ${rs(closing)} payable by ${c.name} to ${who}`:'Closing balance: Fully settled',36,y+20);
+ doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(110);
+ doc.text('Entries are numbered and time-stamped when recorded and cannot be edited. Corrections appear as separate cancellation entries.',36,y+40,{maxWidth:W-72});
+ const pages=doc.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(130);doc.text(`Page ${i} of ${pages}`,W-36,doc.internal.pageSize.getHeight()-20,{align:'right'});}
+ const fname=`Statement_${c.name.replace(/[^\w]+/g,'_')}_${to}.pdf`;const blob=doc.output('blob');const file=new File([blob],fname,{type:'application/pdf'});
+ window.__lastPdf=blob;
+ if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:fname,text:`Account statement for ${c.name}`});closeSheet();return;}catch(e){if(e.name==='AbortError')return;}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fname;a.click();toast('PDF downloaded. Share it from your files.');closeSheet();}
+
+/* ================= SETTINGS & BACKUP ================= */
+function settings(){$('#title').textContent='Settings';
+ $('#app').innerHTML=`<div class="card"><b>Business details</b><div class="hint">Shown at the top of every statement.</div>
+ <label>Business name</label><input id="sb" value="${esc(S.meta.business||'')}" placeholder="e.g. Heritage Antiques">
+ <label>Owner name</label><input id="so" value="${esc(S.meta.owner||'')}">
+ <label>Phone</label><input id="sp" inputmode="tel" value="${esc(S.meta.phone||'')}">
+ <button class="btn block" style="margin-top:14px" id="ss">Save details</button></div>
+ <div class="card"><b>Backup</b><div class="hint">All data is stored only on this phone. If the phone is lost, reset or the app is deleted, the data is gone unless you have a backup. Save a backup at least once a week to WhatsApp (to yourself), Google Drive or email.</div>
+ <p>Last backup: <b>${S.meta.lastBackup?fstamp(S.meta.lastBackup):'never'}</b></p>
+ <button class="btn gold block" id="bk">Save backup file</button>
+ <button class="btn alt block" style="margin-top:10px" id="rs">Restore from backup file</button><input type="file" id="rf" accept=".json,application/json" style="display:none">
+ <p class="hint">Restoring replaces everything on this phone with the backup.</p></div>
+ <div class="card"><b>About</b><div class="hint">${S.clients.length} clients · ${S.entries.length} entries. Works offline. Install it from the browser menu: "Add to Home Screen".</div></div>`;
+ $('#ss').onclick=async()=>{const m={business:$('#sb').value.trim(),owner:$('#so').value.trim(),phone:$('#sp').value.trim()};await put('meta',m,'settings');await load();toast('Saved');};
+ $('#bk').onclick=doBackup;$('#rs').onclick=()=>$('#rf').click();$('#rf').onchange=e=>restore(e.target.files[0]);}
+async function doBackup(){
+ const photos={};for(const e of S.entries)if(e.photo){const b=await get('photos',e.id);if(b)photos[e.id]=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b);});}
+ const data={app:'dealer-ledger',version:1,exportedAt:new Date().toISOString(),settings:await get('meta','settings')||{},seq:S.meta.seq,clients:S.clients,entries:S.entries,photos};
+ const fname=`ledger-backup-${today()}.json`;const file=new File([JSON.stringify(data)],fname,{type:'application/json'});
+ let ok=false;
+ if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:fname});ok=true;}catch(e){if(e.name==='AbortError')return;}}
+ if(!ok){const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=fname;a.click();}
+ const now=new Date().toISOString();await put('meta',now,'lastBackup');S.meta.lastBackup=now;toast('Backup saved');render();}
+async function restore(f){if(!f)return;let d;try{d=JSON.parse(await f.text());}catch(e){toast('Not a valid backup file');return;}
+ if(d.app!=='dealer-ledger'||!Array.isArray(d.entries)){toast('Not a Dealer Ledger backup');return;}
+ if(!confirm(`Restore backup from ${fstamp(d.exportedAt)}?\n${d.clients.length} clients, ${d.entries.length} entries.\nThis replaces all data on this phone.`))return;
+ const blobs=[];for(const [id,url] of Object.entries(d.photos||{}))blobs.push([id,await (await fetch(url)).blob()]);
+ const t=idb.transaction(['clients','entries','photos','meta'],'readwrite');['clients','entries','photos'].forEach(s=>t.objectStore(s).clear());
+ d.clients.forEach(c=>t.objectStore('clients').put(c));d.entries.forEach(e=>t.objectStore('entries').put(e));
+ blobs.forEach(([id,b])=>t.objectStore('photos').put(b,id));
+ t.objectStore('meta').put(d.settings||{},'settings');t.objectStore('meta').put(d.seq||d.entries.length,'seq');
+ await new Promise((r,j)=>{t.oncomplete=r;t.onerror=j;});await load();toast('Backup restored');go({name:'home'});}
+
+/* ================= START ================= */
+(async()=>{idb=await openDB();await load();
+ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+ if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+ render();})();
+</script>
+</body>
+</html>
