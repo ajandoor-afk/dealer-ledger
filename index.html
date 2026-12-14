@@ -316,22 +316,19 @@ function statementForm(c){const l=clientEntries(c.id);const first=l.length?l[0].
  <div class="row" style="margin-top:16px"><button class="btn alt" id="cx">Close</button><button class="btn gold" id="sg">Create & share</button></div>`);
  $('#cx').onclick=closeSheet;$('#sg').onclick=()=>makePDF(c,$('#sf').value,$('#st').value);}
 async function makePDF(c,from,to){
- const {jsPDF}=window.jspdf;const cw=bookOf(c)==='personal'?'person':'client';const doc=new jsPDF({unit:'pt',format:'a4',orientation:'portrait'});
- const W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),M=30;
+ const {jsPDF}=window.jspdf;const cw=bookOf(c)==='personal'?'person':'client';const doc=new jsPDF({unit:'pt',format:'a4',orientation:'landscape'});const W=doc.internal.pageSize.getWidth();
  const all=withRunning(c.id);const before=all.filter(e=>e.date<from);const inRange=all.filter(e=>e.date>=from&&e.date<=to);
  const opening=before.length?before[before.length-1].run:0;
  const ink=[29,36,32],brand=[31,58,46];
- doc.setFillColor(...brand);doc.rect(0,0,W,74,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(18);
- doc.text(S.meta.business||'Account Statement',M,34,{maxWidth:W-2*M});doc.setFont('helvetica','normal');doc.setFontSize(11);
- doc.text([S.meta.owner,S.meta.phone].filter(Boolean).join('  |  ')||' ',M,54);
- doc.setTextColor(...ink);doc.setFontSize(14);doc.setFont('helvetica','bold');doc.text('Account statement: '+c.name,M,102,{maxWidth:W-2*M});
- doc.setFont('helvetica','normal');doc.setFontSize(10.5);let hy=120;
- const contact=[c.phone,c.place].filter(Boolean).join('  |  ');if(contact){doc.text(contact,M,hy);hy+=15;}
- doc.text(`${bookOf(c)==='personal'?'Personal':'Business'} account  |  Period: ${fdate(from)} to ${fdate(to)}`,M,hy);hy+=15;
- doc.setTextColor(110);doc.text('Generated: '+fstamp(new Date().toISOString()),M,hy);doc.setTextColor(...ink);hy+=12;
- const bal=v=>v===0?'Settled':rs(v)+(v>0?'\n(payable to '+cw+')':'\n('+cw+' owes)');
- const typ={purchase:'Bought',sale:'Sold',paid:'Paid',received:'Received',void:'Cancel'};
- const body=[[{content:'Opening balance',colSpan:5,styles:{fontStyle:'bold'}},bal(opening)]];
+ doc.setFillColor(...brand);doc.rect(0,0,W,70,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(17);
+ doc.text(S.meta.business||'Account Statement',36,32);doc.setFont('helvetica','normal');doc.setFontSize(10);
+ doc.text([S.meta.owner,S.meta.phone].filter(Boolean).join('  |  ')||' ',36,50);
+ doc.setTextColor(...ink);doc.setFontSize(12);doc.setFont('helvetica','bold');doc.text('Account statement: '+c.name,36,98);
+ doc.setFont('helvetica','normal');doc.setFontSize(10);
+ doc.text([c.phone,c.place].filter(Boolean).join('  |  ')||' ',36,114);
+ doc.text(`${bookOf(c)==='personal'?'Personal':'Business'} account  |  Period: ${fdate(from)} to ${fdate(to)}`,36,130);doc.text('Generated: '+fstamp(new Date().toISOString()),W-36,130,{align:'right'});
+ const bal=v=>v===0?'Settled':rs(v)+(v>0?' (payable to '+cw+')':' ('+cw+' owes)');
+ const body=[[{content:'Opening balance',colSpan:7,styles:{fontStyle:'bold'}},bal(opening)]];
  for(const e of inRange){let part;
   if(e.type==='purchase')part='Bought from '+cw+': '+e.item+(e.desc?' - '+e.desc:'');
   else if(e.type==='sale')part='Sold to '+cw+': '+e.item+(e.desc?' - '+e.desc:'');
@@ -339,31 +336,25 @@ async function makePDF(c,from,to){
   else if(e.type==='received')part='Received from '+cw+(e.mode?' ('+e.mode+')':'')+(e.note?' - '+e.note:'');
   else{const o=S.entries.find(x=>x.id===e.voidOf);part=`CANCELLED entry #${o?o.no:'?'} - ${e.reason}`;}
   if(e.voided)part+='  [CANCELLED]';
-  body.push([String(e.no),fdate(e.date),part,typ[e.type],e.type==='void'?'':rs(e.amount),e.type==='void'?'':(e.voided?'-':bal(e.run))]);}
+  body.push([String(e.no),fdate(e.date),part,e.type==='purchase'?rs(e.amount):'',e.type==='sale'?rs(e.amount):'',e.type==='paid'?rs(e.amount):'',e.type==='received'?rs(e.amount):'',e.type==='void'?'':(e.voided?'-':bal(e.run))]);}
  const closing=inRange.length?inRange[inRange.length-1].run:opening;
- doc.autoTable({startY:hy+4,head:[['#','Date','Particulars','Type','Amount','Balance']],body,
-  styles:{fontSize:10,cellPadding:5,textColor:ink,lineColor:[228,222,210],lineWidth:.5,valign:'top'},headStyles:{fillColor:brand,textColor:255,fontSize:10.5},
-  columnStyles:{0:{cellWidth:24},1:{cellWidth:62},3:{cellWidth:56,fontStyle:'bold'},4:{halign:'right',cellWidth:72},5:{cellWidth:100}},
-  margin:{left:M,right:M},
-  didParseCell:d=>{if(d.section==='head'&&d.column.index===4)d.cell.styles.halign='right';if(d.section!=='body')return;const row=d.row.raw;const cancelled=row.some(x=>typeof x==='string'&&x.includes('[CANCELLED]'));
-   if(cancelled)d.cell.styles.textColor=[150,150,150];
-   else if(d.column.index===3){const t=d.cell.raw;d.cell.styles.textColor=t==='Bought'?[122,90,23]:t==='Sold'?[93,58,133]:t==='Paid'?[42,79,122]:t==='Received'?[36,112,79]:[120,120,120];}}});
- let y=doc.lastAutoTable.finalY+24;const live=inRange.filter(e=>!e.voided&&e.type!=='void');
+ doc.autoTable({startY:144,head:[['#','Date','Particulars','Bought from '+cw,'Sold to '+cw,'Paid to '+cw,'Received','Balance']],body,
+  styles:{fontSize:8.5,cellPadding:4,textColor:ink,lineColor:[228,222,210],lineWidth:.5},headStyles:{fillColor:brand,textColor:255},
+  columnStyles:{0:{cellWidth:26},1:{cellWidth:60},3:{halign:'right',cellWidth:78},4:{halign:'right',cellWidth:78},5:{halign:'right',cellWidth:74},6:{halign:'right',cellWidth:70},7:{cellWidth:120}},
+  margin:{left:36,right:36},
+  didParseCell:d=>{if(d.section==='body'&&typeof d.cell.raw==='string'&&d.cell.raw.includes('[CANCELLED]'))d.cell.styles.textColor=[150,150,150];}});
+ let y=doc.lastAutoTable.finalY+22;const live=inRange.filter(e=>!e.voided&&e.type!=='void');
  const tS=live.filter(e=>e.type==='sale').reduce((s,e)=>s+e.amount,0),tP=live.filter(e=>e.type==='purchase').reduce((s,e)=>s+e.amount,0),tPay=live.filter(e=>e.type==='paid').reduce((s,e)=>s+e.amount,0),tR=live.filter(e=>e.type==='received').reduce((s,e)=>s+e.amount,0);
- if(y>H-150){doc.addPage();y=60;}
- doc.setFontSize(10.5);doc.setFont('helvetica','normal');
- const tot=[['Total bought from '+cw,rs(tP)],['Total sold to '+cw,rs(tS)],['Total paid to '+cw,rs(tPay)],['Total received from '+cw,rs(tR)]];
- tot.forEach(([k,v],i)=>{doc.text(k,M,y+i*16);doc.text(v,M+230,y+i*16,{align:'right'});});y+=tot.length*16+10;
- doc.setFont('helvetica','bold');doc.setFontSize(12.5);
+ if(y>doc.internal.pageSize.getHeight()-90){doc.addPage();y=60;}
+ doc.setFontSize(10);doc.text(`Total bought: ${rs(tP)}    Total sold: ${rs(tS)}    Total paid to ${cw}: ${rs(tPay)}    Total received: ${rs(tR)}`,36,y);
+ doc.setFont('helvetica','bold');doc.setFontSize(12);
  const who=S.meta.business||S.meta.owner||'Dealer';
- const cl=closing>0?`Closing balance: ${rs(closing)} payable by ${who} to ${c.name}`:closing<0?`Closing balance: ${rs(closing)} payable by ${c.name} to ${who}`:'Closing balance: Fully settled';
- const cll=doc.splitTextToSize(cl,W-2*M);doc.text(cll,M,y);y+=cll.length*16+4;
- if(closing){const sd=outstandingSince(c.id,to);if(sd){const asOf=to<today()?to:today();const n=daysSince(sd,asOf);doc.setFont('helvetica','normal');doc.setFontSize(10.5);
-  doc.setTextColor(...(n>=90?[163,50,28]:n>=30?[154,101,18]:ink));doc.text(`Outstanding for ${n===0?'less than a day':n===1?'1 day':n+' days'} (since ${fdate(sd)}, as of ${fdate(asOf)})`,M,y+2);doc.setTextColor(...ink);y+=18;}}
- y+=4;
- doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(110);
- doc.text('Entries are numbered and time-stamped when recorded and cannot be edited. Corrections appear as separate cancellation entries.',M,y,{maxWidth:W-2*M});
- const pages=doc.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(8.5);doc.setTextColor(130);doc.text(`Page ${i} of ${pages}`,W-M,H-18,{align:'right'});}
+ doc.text(closing>0?`Closing balance: ${rs(closing)} payable by ${who} to ${c.name}`:closing<0?`Closing balance: ${rs(closing)} payable by ${c.name} to ${who}`:'Closing balance: Fully settled',36,y+20);
+ if(closing){const sd=outstandingSince(c.id,to);if(sd){const asOf=to<today()?to:today();const n=daysSince(sd,asOf);doc.setFont('helvetica','normal');doc.setFontSize(10);
+  doc.setTextColor(...(n>=90?[163,50,28]:n>=30?[154,101,18]:ink));doc.text(`Outstanding for ${n===0?'less than a day':n===1?'1 day':n+' days'} (since ${fdate(sd)}, as of ${fdate(asOf)})`,36,y+36);doc.setTextColor(...ink);y+=16;}}
+ doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(110);
+ doc.text('Entries are numbered and time-stamped when recorded and cannot be edited. Corrections appear as separate cancellation entries.',36,y+40,{maxWidth:W-72});
+ const pages=doc.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(130);doc.text(`Page ${i} of ${pages}`,W-36,doc.internal.pageSize.getHeight()-20,{align:'right'});}
  const fname=`Statement_${c.name.replace(/[^\w]+/g,'_')}_${to}.pdf`;const blob=doc.output('blob');const file=new File([blob],fname,{type:'application/pdf'});
  window.__lastPdf=blob;
  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:fname,text:`Account statement for ${c.name}`});closeSheet();return;}catch(e){if(e.name==='AbortError')return;}}
