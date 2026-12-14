@@ -1,4 +1,4 @@
-const CACHE = 'dealer-ledger-v2';
+const CACHE = 'dealer-ledger-v3';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png',
   'vendor/jspdf.umd.min.js', 'vendor/jspdf.plugin.autotable.min.js'];
 self.addEventListener('install', e => {
